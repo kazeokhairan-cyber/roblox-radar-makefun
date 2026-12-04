@@ -5,9 +5,10 @@ Method (fitted on the kit's 12 practice snapshots):
 - A game's staying power shows in consistent exponential growth of its daily
   visits across the whole 14 days, not in a one-day spike: require a log-linear
   fit with R^2 >= 0.8, positive growth in both halves of the window, and no
-  spike more than 2x the recent level.
+  spike more than 2x the recent level. Games averaging under 5 minutes per
+  session are skipped: short sessions mean drive-by visits, not staying power.
 - Project the next 30 days from the median of the last 3 nonzero days at the
-  fitted daily log-growth rate (capped at 0.12/day), scaled by a persistence
+  fitted daily log-growth rate (capped at 0.25/day), scaled by a persistence
   factor from the favorites share (favorites/visits), which the practice data
   shows predicts whether growth keeps going. Rank by projected total visits;
   keep only games projected to reach at least 80,000.
@@ -34,7 +35,11 @@ R2_MIN = 0.8           # log-linear fit quality required
 RE_MIN = 0.02          # log-growth/day required in the first half
 RL_MIN = 0.02          # log-growth/day required in the second half
 SPIKE_MAX = 2.0        # max daily / recent level allowed
-R_CAP = 0.12           # fitted daily log-growth capped here
+R_CAP = 0.25           # fitted daily log-growth capped here (practice sweep:
+                       # 0.12 under-projected the fastest steady growers and
+                       # ranked them too low; the gain saturates at 0.25)
+SESS_MIN = 5.0         # minimum average session length (minutes): under 5 min
+                       # a game's visits are drive-by clicks, not staying power
 TOTAL_MIN = 80000      # projected total visits required to pick a game
 MAX_PICKS = {"viral": 10, "normal": 7, "quiet": 2}
 
@@ -107,6 +112,8 @@ def forecast(snapshot):
             continue
         if max(d) > SPIKE_MAX * max(level, 1):
             continue
+        if g["avg_session_min"] < SESS_MIN:
+            continue  # too short to hold players: growth will not persist
         fav = g["favorites"] / max(g["visits"], 1)
         persist = min(max(fav / 0.06, 0.2), 1.0)
         rate = min(r, R_CAP) * persist
